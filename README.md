@@ -142,3 +142,49 @@ type LVData struct {
 ```
 
 Вывод lvs - ![lvs](tools/lvs.png)
+
+---
+
+# Результаты исследования
+
+## Исследование pvs
+
+Подробнее: [research/pvs/README.MD](research/pvs/README.MD)
+
+`pvs --devices /dev/sdb` ограничивает прямое чтение блочных устройств до целевого диска, но discovery через `/dev` и `/sys` остаётся.
+
+## Исследование vgs
+
+Подробнее: [research/vgs/README.md](research/vgs/README.md)
+
+- `vgs test-vg` (с именем VG) — **не ограничивает** набор сканируемых дисков (все блочные устройства открываются O_DIRECT), но **убирает глобальный лок** P_global
+- `vgs --devices /dev/sdb test-vg` — ограничивает обращения к единственному устройству, но выдаёт warning о missing PV для VG из нескольких дисков
+
+## Исследование lvs
+
+Подробнее: [research/lvs/README.md](research/lvs/README.md)
+
+Поведение полностью идентично vgs: targeted запрос не ограничивает диски, только убирает глобальный лок; `--devices` ограничивает.
+
+## Альтернативные источники данных
+
+Подробнее: [research/alternatives/README.md](research/alternatives/README.md)
+
+| Источник | label_scan | Блочные устройства | LVM-локи | D-State risk |
+|----------|-----------|-------------------|----------|-------------|
+| pvs/vgs/lvs (full) | да | все | глобальный + VG | **высокий** |
+| pvs/vgs/lvs (targeted) | да | все | VG only | средний |
+| pvs/vgs/lvs (--devices) | ограниченный | 1 устройство | VG only | ниже |
+| /etc/lvm/backup/ | нет | нет | нет | **нет** |
+| dmsetup | нет | нет | нет | **нет** |
+| udev database | нет | нет | нет | **нет** |
+
+## Матрица покрытия
+
+Подробнее: [research/coverage-matrix.md](research/coverage-matrix.md)
+
+Комбинация `/etc/lvm/backup/` + `dmsetup` + udev database покрывает **100% нужных полей** PV/VG/LV без единого обращения к блочным устройствам и без LVM-локов.
+
+## Стратегический вывод
+
+Подробнее: [research/strategy.md](research/strategy.md)
